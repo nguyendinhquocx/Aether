@@ -74,6 +74,8 @@ class AetherSettingsStore(
             language = initialLanguage,
             themeMode = preferences[ThemeMode]
                 ?.let(AppThemeMode::fromStorage) ?: serializedSettings.themeMode,
+            themeStyle = preferences[ThemeStyle]
+                ?.let(AppThemeStyle::fromStorage) ?: serializedSettings.themeStyle,
             systemPrompt = preferences[SystemPrompt] ?: serializedSettings.systemPrompt,
             reasoningEffort = preferences[ReasoningEffort]
                 ?.let(::normalizeReasoningEffort) ?: serializedSettings.reasoningEffort,
@@ -157,6 +159,7 @@ class AetherSettingsStore(
             preferences[PrivacyPolicyAccepted] = accepted
             preferences[Language] = settings.language.storageValue
             preferences[ThemeMode] = settings.themeMode.storageValue
+            preferences[ThemeStyle] = settings.themeStyle.storageValue
             preferences[SystemPrompt] = settings.systemPrompt
             preferences[ReasoningEffort] = normalizeReasoningEffort(settings.reasoningEffort)
             preferences[DefaultSelectedSkillIds] = serializePersistedStringList(
@@ -266,6 +269,7 @@ class AetherSettingsStore(
             preferences[PrivacyPolicyAccepted] = accepted
             preferences[Language] = persisted.appSettings.language.storageValue
             preferences[ThemeMode] = persisted.appSettings.themeMode.storageValue
+            preferences[ThemeStyle] = persisted.appSettings.themeStyle.storageValue
             preferences[SystemPrompt] = persisted.appSettings.systemPrompt
             preferences[ReasoningEffort] = normalizeReasoningEffort(persisted.appSettings.reasoningEffort)
             preferences[DefaultSelectedSkillIds] = serializePersistedStringList(
@@ -281,6 +285,7 @@ class AetherSettingsStore(
         val OnboardingCompletedVersion = intPreferencesKey("onboarding_completed_version")
         val Language = stringPreferencesKey("language")
         val ThemeMode = stringPreferencesKey("theme_mode")
+        val ThemeStyle = stringPreferencesKey("theme_style")
         val SystemPrompt = stringPreferencesKey("system_prompt")
         val ReasoningEffort = stringPreferencesKey("reasoning_effort")
         val DefaultSelectedSkillIds = stringPreferencesKey("default_selected_skill_ids")

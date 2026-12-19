@@ -337,11 +337,11 @@ final class AetherRootSplitViewController: UISplitViewController, UISplitViewCon
     private var userWantsRegularSidebarOpen = true
     private var hasAppeared = false
 
-    init(composeVC: UIViewController, sidebar: NativeSidebarModel) {
+    init(composeVC: UIViewController, sidebar: NativeSidebarModel, settings: NativeSettingsModel) {
         self.composeVC = composeVC
         self.sidebar = sidebar
 
-        let primaryRoot = NativeSplitSidebarRootView(model: sidebar)
+        let primaryRoot = NativeSplitSidebarRootView(model: sidebar, settings: settings)
         let hosting = UIHostingController(rootView: primaryRoot)
         hosting.view.backgroundColor = .clear
         self.primaryHostingVC = hosting
@@ -355,7 +355,7 @@ final class AetherRootSplitViewController: UISplitViewController, UISplitViewCon
         secondaryNav.setNavigationBarHidden(true, animated: false)
         self.secondaryNavVC = secondaryNav
 
-        self.compactHostVC = NativeCompactDrawerHostViewController(sidebar: sidebar)
+        self.compactHostVC = NativeCompactDrawerHostViewController(sidebar: sidebar, settings: settings)
 
         super.init(style: .doubleColumn)
         self.delegate = self
@@ -619,9 +619,9 @@ private final class NativeCompactDrawerHostViewController: UIViewController, Com
     private var rightEdgePan: UIScreenEdgePanGestureRecognizer?
     private var cancellables: Set<AnyCancellable> = []
 
-    init(sidebar: NativeSidebarModel) {
+    init(sidebar: NativeSidebarModel, settings: NativeSettingsModel) {
         self.sidebar = sidebar
-        let overlay = UIHostingController(rootView: NativeCompactSidebarOverlayView(model: sidebar))
+        let overlay = UIHostingController(rootView: NativeCompactSidebarOverlayView(model: sidebar, settings: settings))
         overlay.view.backgroundColor = .clear
         self.overlayHostingVC = overlay
         super.init(nibName: nil, bundle: nil)
@@ -720,11 +720,21 @@ private final class NativeCompactDrawerHostViewController: UIViewController, Com
 
 private struct NativeSplitSidebarRootView: View {
     @ObservedObject var model: NativeSidebarModel
+    @ObservedObject var settings: NativeSettingsModel
 
     var body: some View {
         NativeSidebarColumnContent(model: model, panelDragGesture: nil)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.clear)
+            .background {
+                if settings.usesMiuix {
+                    NativeMiuixSidebarBackground(
+                        shape: RoundedRectangle(cornerRadius: NativeSidebarMetrics.compactCornerRadius, style: .continuous),
+                        isDark: model.isDark
+                    )
+                } else {
+                    Color.clear
+                }
+            }
             .preferredColorScheme(model.isDark ? .dark : .light)
             .environment(\.layoutDirection, model.isRTL ? .rightToLeft : .leftToRight)
     }
@@ -734,6 +744,7 @@ private struct NativeSplitSidebarRootView: View {
 
 private struct NativeCompactSidebarOverlayView: View {
     @ObservedObject var model: NativeSidebarModel
+    @ObservedObject var settings: NativeSettingsModel
     @State private var dragOffsetX: CGFloat = 0
     @State private var isDismissDragging = false
 
@@ -797,8 +808,14 @@ private struct NativeCompactSidebarOverlayView: View {
 
                 if model.isVisible {
                     ZStack {
-                        CompactSidebarGlassBackground(shape: shape, isDark: model.isDark)
-                            .allowsHitTesting(false)
+                        Group {
+                            if settings.usesMiuix {
+                                NativeMiuixSidebarBackground(shape: shape, isDark: model.isDark)
+                            } else {
+                                CompactSidebarGlassBackground(shape: shape, isDark: model.isDark)
+                            }
+                        }
+                        .allowsHitTesting(false)
 
                         NativeSidebarColumnContent(
                             model: model,
@@ -1262,6 +1279,24 @@ private struct SidebarSessionStatusDot: View {
                     pulse = true
                 }
             }
+    }
+}
+
+private struct NativeMiuixSidebarBackground: View {
+    let shape: RoundedRectangle
+    let isDark: Bool
+
+    var body: some View {
+        let palette = NativeMiuixPalette(isDark: isDark)
+        LinearGradient(
+            colors: [palette.surface.opacity(0.72), palette.background.opacity(0.52)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .background(.ultraThinMaterial, in: shape)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Color.primary.opacity(isDark ? 0.14 : 0.08), lineWidth: 0.5))
+        .shadow(color: .black.opacity(isDark ? 0.45 : 0.10), radius: 24, x: 0, y: 8)
     }
 }
 

@@ -201,6 +201,9 @@
     <string name="settings_language_russian_interface">Russian interface</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_theme_description">Choose the app appearance.</string>
+    <string name="settings_theme_style">Theme style</string>
+    <string name="theme_style_classic">Aether</string>
+    <string name="theme_style_miuix">Miuix</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>

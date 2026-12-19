@@ -11,12 +11,19 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AttachFile
@@ -45,6 +52,11 @@ import com.zhousl.aether.ui.theme.AetherOnSurface
 import com.zhousl.aether.ui.theme.AetherOnSurfaceVariant
 import com.zhousl.aether.platform.LocalReduceMotion
 import com.zhousl.aether.ui.theme.AetherSurface
+import com.zhousl.aether.ui.theme.LocalAetherBackdrop
+import com.zhousl.aether.ui.theme.LocalAetherContentScrolled
+import com.zhousl.aether.ui.theme.LocalAetherMiuixEnabled
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 
 private val ConversationControlShadow = Color(0x14000000)
 private val ConversationControlHalo = Color(0x18000000)
@@ -64,6 +76,46 @@ fun AetherConversationTopBarFrame(
     showTrailingAction: Boolean = true,
     centerContent: @Composable BoxScope.() -> Unit,
 ) {
+    if (LocalAetherMiuixEnabled.current) {
+        val controlInset = GlassTopAppBarDefaults.HorizontalPadding * 2
+        val menuInset = if (showMenu) GlassTopAppBarDefaults.ButtonSize else 0.dp
+        val trailingInset = if (showTrailingAction) GlassTopAppBarDefaults.ButtonSize else 0.dp
+        val showcaseInset = if (LocalShowcaseControls.current != null) GlassTopAppBarDefaults.ButtonSize + 8.dp else 0.dp
+        Box(modifier = modifier.fillMaxWidth()) {
+            GlassTopAppBar(
+                title = "",
+                expandable = false,
+                isContentScrolled = LocalAetherContentScrolled.current,
+                backdrop = LocalAetherBackdrop.current,
+                progressiveBlur = true,
+                navigationIcon = {
+                    if (showMenu) HeaderCircleButton(
+                        icon = menuIcon,
+                        contentDescription = menuDescription,
+                        onClick = onMenu,
+                    )
+                },
+                actions = {
+                    LocalShowcaseControls.current?.let { ShowcasePlaybackButton(it) }
+                    if (showTrailingAction) HeaderCircleButton(
+                        icon = trailingIcon,
+                        contentDescription = trailingDescription,
+                        onClick = onNewChat,
+                    )
+                },
+            )
+            Box(
+                modifier = Modifier.matchParentSize()
+                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                    .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
+                    .statusBarsPadding()
+                    .padding(start = controlInset + menuInset, end = controlInset + trailingInset + showcaseInset),
+                contentAlignment = Alignment.CenterStart,
+                content = centerContent,
+            )
+        }
+        return
+    }
     val reduceMotion = LocalReduceMotion.current
     Row(
         modifier = modifier

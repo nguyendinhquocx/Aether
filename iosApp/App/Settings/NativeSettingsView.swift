@@ -470,6 +470,8 @@ final class NativeSettingsModel: NSObject, ObservableObject, @preconcurrency Ios
 
     var language: String { string(settings, "language", fallback: "en") }
     var themeMode: String { string(settings, "themeMode", fallback: "system") }
+    var themeStyle: String { string(settings, "themeStyle", fallback: "classic") }
+    var usesMiuix: Bool { themeStyle == "miuix" }
 
     func text(_ english: String, _ chinese: String, _ persian: String? = nil, _ russian: String? = nil) -> String {
         switch language {
@@ -527,6 +529,54 @@ final class NativeSettingsModel: NSObject, ObservableObject, @preconcurrency Ios
 
     func int(_ object: [String: Any], _ key: String, fallback: Int = 0) -> Int {
         object[key] as? Int ?? (object[key] as? NSNumber)?.intValue ?? fallback
+    }
+}
+
+struct NativeMiuixPalette {
+    let isDark: Bool
+
+    var surface: Color {
+        isDark ? .black : Color(red: 247.0 / 255, green: 247.0 / 255, blue: 247.0 / 255)
+    }
+
+    var background: Color {
+        isDark ? Color(red: 36.0 / 255, green: 36.0 / 255, blue: 36.0 / 255) : .white
+    }
+}
+
+private struct NativeMiuixSettingsAppearance: ViewModifier {
+    let usesMiuix: Bool
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        if usesMiuix {
+            content
+                .scrollContentBackground(.hidden)
+                .background(NativeMiuixPalette(isDark: colorScheme == .dark).surface)
+        } else {
+            content
+        }
+    }
+}
+
+private struct NativeMiuixSettingsRowAppearance: ViewModifier {
+    let usesMiuix: Bool
+
+    func body(content: Content) -> some View {
+        if usesMiuix {
+            content.listRowBackground(NativeMiuixSettingsRowBackground())
+        } else {
+            content
+        }
+    }
+}
+
+private struct NativeMiuixSettingsRowBackground: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        NativeMiuixPalette(isDark: colorScheme == .dark).background.opacity(0.88)
+            .background(.ultraThinMaterial)
     }
 }
 
@@ -608,6 +658,7 @@ struct NativeSettingsView: View {
                 settingsLink(.about, "info.circle", model.text("About", "关于"), model.text("Version ", "版本 ") + model.string(model.snapshot, "appVersion"))
             }
         }
+        .modifier(NativeMiuixSettingsAppearance(usesMiuix: model.usesMiuix))
         .navigationTitle(model.text("Settings", "设置"))
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -618,22 +669,25 @@ struct NativeSettingsView: View {
 
     @ViewBuilder
     private func settingsDestination(_ page: SettingsPage) -> some View {
-        switch page {
-        case .general: NativeGeneralSettingsView(model: model)
-        case .providers: NativeProviderListView(model: model)
-        case .personalization: NativePersonalizationSettingsView(model: model)
-        case .reliability: NativeReliabilitySettingsView(model: model)
-        case .skills: NativeSkillsSettingsView(model: model)
-        case .extensions: NativeExtensionsOverview(model: model)
-        case .alpine: NativeAlpineSettingsView(model: model)
-        case .statistics: NativeStatisticsView(model: model)
-        case .developer: NativeDeveloperSettingsView(model: model)
-        case .about: NativeAboutSettingsView(model: model)
-        case .extensionPage(let id):
-            if let page = model.extensionSettings.first(where: { $0.nativeID == id }) {
-                NativeExtensionSettingsPage(model: model, page: page)
+        Group {
+            switch page {
+            case .general: NativeGeneralSettingsView(model: model)
+            case .providers: NativeProviderListView(model: model)
+            case .personalization: NativePersonalizationSettingsView(model: model)
+            case .reliability: NativeReliabilitySettingsView(model: model)
+            case .skills: NativeSkillsSettingsView(model: model)
+            case .extensions: NativeExtensionsOverview(model: model)
+            case .alpine: NativeAlpineSettingsView(model: model)
+            case .statistics: NativeStatisticsView(model: model)
+            case .developer: NativeDeveloperSettingsView(model: model)
+            case .about: NativeAboutSettingsView(model: model)
+            case .extensionPage(let id):
+                if let page = model.extensionSettings.first(where: { $0.nativeID == id }) {
+                    NativeExtensionSettingsPage(model: model, page: page)
+                }
             }
         }
+        .modifier(NativeMiuixSettingsAppearance(usesMiuix: model.usesMiuix))
     }
 
     private var preferredColorScheme: ColorScheme? {
@@ -689,10 +743,12 @@ struct NativeSettingsView: View {
             NavigationLink(value: page) { settingsLabel(icon, title, subtitle) }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("\(title), \(subtitle)")
+                .modifier(NativeMiuixSettingsRowAppearance(usesMiuix: model.usesMiuix))
         } else {
             NavigationLink { settingsDestination(page) } label: { settingsLabel(icon, title, subtitle) }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("\(title), \(subtitle)")
+                .modifier(NativeMiuixSettingsRowAppearance(usesMiuix: model.usesMiuix))
         }
     }
 
@@ -740,10 +796,20 @@ private struct NativeGeneralSettingsView: View {
                     Text("Русский").tag("ru")
                 }
                 .accessibilityLabel("\(languageLabel), Language")
+                .modifier(NativeMiuixSettingsRowAppearance(usesMiuix: model.usesMiuix))
             } header: {
                 Text(model.text("Language", "语言"))
             } footer: {
                 Text(model.text("Choose the language used throughout Aether.", "选择 Aether 使用的界面语言。"))
+            }
+            Section {
+                Picker(model.text("Theme style", "主题风格"), selection: themeStyleBinding) {
+                    Text("Aether").tag("classic")
+                    Text("Miuix").tag("miuix")
+                }
+                .modifier(NativeMiuixSettingsRowAppearance(usesMiuix: model.usesMiuix))
+            } header: {
+                Text(model.text("Theme style", "主题风格"))
             }
             Section {
                 Picker(model.text("Theme", "主题"), selection: themeBinding) {
@@ -752,6 +818,7 @@ private struct NativeGeneralSettingsView: View {
                     Text(model.text("Dark", "深色")).tag("dark")
                 }
                 .accessibilityLabel("\(themeLabel), Theme")
+                .modifier(NativeMiuixSettingsRowAppearance(usesMiuix: model.usesMiuix))
             } header: {
                 Text(model.text("Theme", "主题"))
             } footer: {
@@ -768,6 +835,10 @@ private struct NativeGeneralSettingsView: View {
 
     private var themeBinding: Binding<String> {
         Binding(get: { model.themeMode }, set: { model.patch(["themeMode": $0]) })
+    }
+
+    private var themeStyleBinding: Binding<String> {
+        Binding(get: { model.themeStyle }, set: { model.patch(["themeStyle": $0]) })
     }
 
     private var languageLabel: String {

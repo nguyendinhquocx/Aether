@@ -200,6 +200,9 @@
     <string name="settings_language_russian_interface">俄语界面</string>
     <string name="settings_theme">主题</string>
     <string name="settings_theme_description">选择应用界面外观。</string>
+    <string name="settings_theme_style">主题风格</string>
+    <string name="theme_style_classic">Aether</string>
+    <string name="theme_style_miuix">Miuix</string>
     <string name="theme_system">跟随系统</string>
     <string name="theme_light">浅色</string>
     <string name="theme_dark">深色</string>

@@ -16,9 +16,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.zhousl.aether.ui.theme.AetherOnSurface
+import com.zhousl.aether.ui.theme.LocalAetherBackdrop
+import com.zhousl.aether.ui.theme.LocalAetherMiuixEnabled
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 
 private val HeaderControlHalo = Color(0x18000000)
 
@@ -36,6 +41,29 @@ fun HeaderCircleButton(
     iconTint: Color = AetherOnSurface,
     showHalo: Boolean = true,
 ) {
+    if (LocalAetherMiuixEnabled.current) {
+        GlassIconButton(
+            onClick = { if (enabled) onClick() },
+            modifier = modifier.semantics { if (!enabled) disabled() },
+            backdrop = LocalAetherBackdrop.current,
+        ) {
+            when {
+                iconPainter != null -> Icon(
+                    painter = iconPainter,
+                    contentDescription = contentDescription,
+                    tint = if (enabled) iconTint else iconTint.copy(alpha = 0.4f),
+                    modifier = Modifier.size(28.dp),
+                )
+                icon != null -> Icon(
+                    imageVector = icon,
+                    contentDescription = contentDescription,
+                    tint = if (enabled) iconTint else iconTint.copy(alpha = 0.4f),
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+        }
+        return
+    }
     Box(modifier = modifier.size(size)) {
         if (showHalo) {
             Box(

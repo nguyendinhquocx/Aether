@@ -21,6 +21,8 @@ import com.zhousl.aether.ui.theme.LightAetherPalette
 import com.zhousl.aether.ui.theme.LightHighContrastAetherPalette
 import com.zhousl.aether.ui.theme.updateAetherPalette
 import com.zhousl.aether.data.AppThemeMode
+import com.zhousl.aether.data.AppThemeStyle
+import com.zhousl.aether.ui.theme.AetherMiuixTheme
 import com.zhousl.aether.platform.LocalReduceMotion
 import com.zhousl.aether.platform.rememberPlatformAccessibilityPreferences
 
@@ -117,6 +119,7 @@ private val typography = Typography(
 @Composable
 internal fun SharedAetherTheme(
     themeMode: AppThemeMode = AppThemeMode.System,
+    themeStyle: AppThemeStyle = AppThemeStyle.Classic,
     language: AppLanguage = AppLanguage.English,
     content: @Composable () -> Unit,
 ) {
@@ -126,7 +129,7 @@ internal fun SharedAetherTheme(
         AppThemeMode.Dark -> true
     }
     val accessibility = rememberPlatformAccessibilityPreferences()
-    SideEffect { updateAetherPalette(darkTheme, accessibility.increasedContrast) }
+    SideEffect { updateAetherPalette(darkTheme, accessibility.increasedContrast, themeStyle) }
     val layoutDirection = if (language == AppLanguage.Persian) {
         LayoutDirection.Rtl
     } else {
@@ -144,7 +147,8 @@ internal fun SharedAetherTheme(
                 else -> lightColors
             },
             typography = typography,
-            content = content,
-        )
+        ) {
+            AetherMiuixTheme(themeStyle, darkTheme, accessibility.increasedContrast, content)
+        }
     }
 }

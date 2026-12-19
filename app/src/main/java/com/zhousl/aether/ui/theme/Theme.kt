@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import com.zhousl.aether.R
 import com.zhousl.aether.data.AppLanguage
 import com.zhousl.aether.data.AppThemeMode
+import com.zhousl.aether.data.AppThemeStyle
 import com.zhousl.aether.platform.LocalReduceMotion
 import com.zhousl.aether.platform.rememberPlatformAccessibilityPreferences
 
@@ -171,6 +172,7 @@ private fun getAetherTypography(fontFamily: FontFamily) = Typography(
 @Composable
 fun AetherTheme(
     themeMode: AppThemeMode = AppThemeMode.System,
+    themeStyle: AppThemeStyle = AppThemeStyle.Classic,
     language: AppLanguage = AppLanguage.English,
     content: @Composable () -> Unit
 ) {
@@ -181,7 +183,7 @@ fun AetherTheme(
     }
     val accessibility = rememberPlatformAccessibilityPreferences()
     SideEffect {
-        updateAetherPalette(darkTheme, accessibility.increasedContrast)
+        updateAetherPalette(darkTheme, accessibility.increasedContrast, themeStyle)
     }
     val currentFontFamily = if (language == AppLanguage.Persian) {
         VazirmatnFontFamily
@@ -208,7 +210,8 @@ fun AetherTheme(
                 else -> LightAetherColors
             },
             typography = typography,
-            content = content
-        )
+        ) {
+            AetherMiuixTheme(themeStyle, darkTheme, accessibility.increasedContrast, content)
+        }
     }
 }

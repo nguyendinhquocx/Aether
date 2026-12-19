@@ -12,6 +12,11 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
 
@@ -120,6 +125,30 @@ enum class AppThemeMode(
     }
 }
 
+@Serializable(with = AppThemeStyleSerializer::class)
+enum class AppThemeStyle(
+    val storageValue: String,
+) {
+    Classic("classic"),
+    Miuix("miuix");
+
+    companion object {
+        fun fromStorage(value: String?): AppThemeStyle =
+            entries.firstOrNull { it.storageValue == value } ?: Classic
+    }
+}
+
+private object AppThemeStyleSerializer : KSerializer<AppThemeStyle> {
+    override val descriptor = PrimitiveSerialDescriptor("com.zhousl.aether.data.AppThemeStyle", PrimitiveKind.STRING)
+
+    override fun serialize(encoder: Encoder, themeStyle: AppThemeStyle) {
+        encoder.encodeString(themeStyle.storageValue)
+    }
+
+    override fun deserialize(decoder: Decoder): AppThemeStyle =
+        AppThemeStyle.fromStorage(decoder.decodeString())
+}
+
 @Serializable
 enum class AgentWorkspaceMode(
     val storageValue: String,
@@ -214,6 +243,7 @@ data class AppSettings(
     val agentModeDisplayOrientation: AgentModeDisplayOrientation = AgentModeDisplayOrientation.Device,
     val language: AppLanguage = defaultAppLanguage(),
     val themeMode: AppThemeMode = AppThemeMode.System,
+    val themeStyle: AppThemeStyle = AppThemeStyle.Classic,
     val defaultChatModelKey: String = "",
     val defaultTitleModelKey: String = "",
     val defaultSummarizingModelKey: String = "",

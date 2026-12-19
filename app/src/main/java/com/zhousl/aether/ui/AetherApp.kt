@@ -295,6 +295,9 @@ private fun HostedAppWindowRoot(
     val themeMode by remember(viewModel) {
         viewModel.uiState.map { it.settings.themeMode }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = viewModel.uiState.value.settings.themeMode)
+    val themeStyle by remember(viewModel) {
+        viewModel.uiState.map { it.settings.themeStyle }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = viewModel.uiState.value.settings.themeStyle)
     val settingsLanguage by remember(viewModel) {
         viewModel.uiState.map { it.settings.language }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = viewModel.uiState.value.settings.language)
@@ -318,6 +321,7 @@ private fun HostedAppWindowRoot(
 
     AetherTheme(
         themeMode = themeMode,
+        themeStyle = themeStyle,
         language = effectiveLanguage,
     ) {
         Surface(
@@ -442,6 +446,7 @@ fun AetherApp(
     ) {
         AetherTheme(
             themeMode = uiState.settings.themeMode,
+            themeStyle = uiState.settings.themeStyle,
             language = effectiveLanguage,
         ) {
             Surface(
@@ -1186,6 +1191,7 @@ private fun AetherAppContent(
                     onCancelVirtualDisplayAuthorization = viewModel::cancelVirtualDisplayAuthorization,
                     language = language,
                     themeMode = uiState.settings.themeMode,
+                    themeStyle = uiState.settings.themeStyle,
                     defaultChatModelKey = uiState.settings.defaultChatModelKey,
                     defaultTitleModelKey = uiState.settings.defaultTitleModelKey,
                     defaultSummarizingModelKey = uiState.settings.defaultSummarizingModelKey,
@@ -1229,6 +1235,7 @@ private fun AetherAppContent(
                         AetherLocaleManager.apply(language)
                     },
                     onUpdateThemeMode = viewModel::updateAppThemeMode,
+                    onUpdateThemeStyle = viewModel::updateAppThemeStyle,
                     onUpsertProviderConfig = viewModel::upsertProviderConfig,
                     onRemoveProviderConfig = viewModel::removeProviderConfig,
                     onSetProviderEnabled = viewModel::setProviderEnabled,

@@ -177,7 +177,7 @@ private struct SplitRootView: UIViewControllerRepresentable {
             workspace: workspace,
             settings: settings
         )
-        return AetherRootSplitViewController(composeVC: composeVC, sidebar: sidebar)
+        return AetherRootSplitViewController(composeVC: composeVC, sidebar: sidebar, settings: settings)
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}

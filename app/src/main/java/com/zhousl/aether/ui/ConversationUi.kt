@@ -95,7 +95,6 @@ import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -186,6 +185,8 @@ import com.zhousl.aether.data.thinkingCatalogKey
 import com.zhousl.aether.termux.TermuxSetupState
 import com.zhousl.aether.platform.PlatformWebView
 import com.zhousl.aether.ui.theme.AetherBackground
+import com.zhousl.aether.ui.theme.LocalAetherMiuixEnabled
+import com.zhousl.aether.ui.theme.aetherMiuixSurface
 import com.zhousl.aether.ui.theme.AetherBackgroundGradientTop
 import com.zhousl.aether.ui.theme.AetherOnSurface
 import com.zhousl.aether.ui.theme.AetherOnSurfaceVariant
@@ -585,10 +586,9 @@ fun ConversationScreen(
         }
     }
 
-    Scaffold(
+    AetherConversationScaffold(
+        contentScrolled = listState.canScrollBackward,
         modifier = Modifier.fillMaxSize(),
-        containerColor = AetherBackground,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -600,170 +600,172 @@ fun ConversationScreen(
                 )
                 .padding(innerPadding)
         ) {
-            if (messages.isEmpty()) {
-                AetherExtensionSlot(
-                    slot = AetherExtensionSlotChatEmpty,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .padding(
+            AetherConversationBackdrop {
+                if (messages.isEmpty()) {
+                    AetherExtensionSlot(
+                        slot = AetherExtensionSlotChatEmpty,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .padding(
+                                start = 20.dp,
+                                end = 20.dp,
+                                top = topBarBodyHeight + 12.dp,
+                            ),
+                    )
+                } else {
+                    StreamingRevealHost(conversationKey = conversationStateKey) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .nestedScroll(conversationScrollConnection),
+                        contentPadding = PaddingValues(
                             start = 20.dp,
                             end = 20.dp,
-                            top = topBarBodyHeight + 12.dp,
+                            top = topBarBodyHeight + 10.dp,
+                            bottom = composerBodyHeight + animatedImeBottom + 28.dp,
                         ),
-                )
-            } else {
-                StreamingRevealHost(conversationKey = conversationStateKey) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .nestedScroll(conversationScrollConnection),
-                    contentPadding = PaddingValues(
-                        start = 20.dp,
-                        end = 20.dp,
-                        top = topBarBodyHeight + 10.dp,
-                        bottom = composerBodyHeight + animatedImeBottom + 28.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(22.dp),
-                ) {
-                    item(key = "aether-extension-chat-list-start") {
-                        AetherExtensionSlot(AetherExtensionSlotChatListStart)
-                    }
-                    items(conversationItems, key = { it.key }) { item ->
-                        when (item) {
-                            is ConversationListItem.Message -> {
-                                val message = item.message
-                                ConversationMessageBubble(
-                                    message = message,
-                                    actionsEnabled = !isSending,
-                                    workspaceDirectory = workspaceDirectory,
-                                    allowRootImageRead = allowRootImageRead,
-                                    onOpenAttachment = { previewAttachment = it },
-                                    onOpenLink = onOpenLink,
-                                    onEdit = { onEditMessage(message.id) },
-                                    onDelete = { onDeleteMessage(message.id) },
-                                    onCopy = { onCopyMessage(message) },
-                                    onRedo = { onRedoAgentMessage(message.id) },
-                                    onRetry = { onRetryUserMessage(message.id) },
-                                    onSwitchBranch = { delta -> onSwitchUserMessageBranch(message.id, delta) },
-                                    sessionTotalTokens = sessionTotalTokens,
-                                )
-                            }
-
-                            is ConversationListItem.AssistantGroup -> {
-                                val lastMessage = item.messages.last()
-                                ConversationAssistantGroupBubble(
-                                    rawMessages = item.messages,
-                                    actionsEnabled = !isSending,
-                                    workspaceDirectory = workspaceDirectory,
-                                    allowRootImageRead = allowRootImageRead,
-                                    onOpenAttachment = { previewAttachment = it },
-                                    onOpenLink = onOpenLink,
-                                    onCopy = {
-                                        onCopyMessage(
-                                            lastMessage.copy(
-                                                text = item.messages.joinToString("\n\n") { message -> message.text }
-                                                    .trim(),
-                                            )
-                                        )
-                                    },
-                                    onRedo = { onRedoAgentMessage(lastMessage.id) },
-                                    onDelete = { onDeleteMessage(lastMessage.id) },
-                                    sessionTotalTokens = sessionTotalTokens,
-                                )
-                            }
-
-                            is ConversationListItem.CompactStatus -> {
-                                CompactStatusDivider(text = item.message.text.ifBlank { stringResource(R.string.chat_context_compacted) })
-                            }
-                        }
-                    }
-                    if (isCompacting) {
-                        item(key = "compact-running-status") {
-                            CompactStatusDivider(
-                                text = stringResource(R.string.chat_compacting_context),
-                                isRunning = true,
-                            )
-                        }
-                    }
-                    if (
-                        shouldRenderPendingGenerationBlock(
-                            isSending = isSending,
-                            pendingResponseBlocks = pendingResponseBlocks,
-                            pendingToolInvocations = pendingToolInvocations,
-                            pendingStatusText = pendingStatusText,
-                            lastVisibleAgentText = lastVisibleAgentText,
-                        )
+                        verticalArrangement = Arrangement.spacedBy(22.dp),
                     ) {
-                        item(key = "pending-generation-block") {
-                            val indicator = pendingGenerationIndicator(
-                                isSending = isSending,
-                                pendingAssistantText = pendingAssistantText,
-                                pendingStatusText = pendingStatusText,
-                                hasVisiblePendingWork = pendingResponseBlocks.hasVisiblePendingWork() ||
-                                    pendingToolInvocations.isNotEmpty(),
-                                lastVisibleMessageAuthor = lastVisibleMessageAuthor,
-                                hasVisiblePendingReasoning = pendingResponseBlocks.any {
-                                    it is AssistantResponseBlock.Reasoning &&
-                                        hasVisibleReasoningStatus(it.trace)
-                                },
-                            )
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .onSizeChanged { pendingGenerationHeightPx = it.height }
-                                    .animateContentSize(),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                PendingAssistantTimeline(
-                                    blocks = pendingResponseBlocks,
-                                    workspaceDirectory = workspaceDirectory,
-                                    allowRootImageRead = allowRootImageRead,
-                                    onOpenLink = onOpenLink,
-                                    pendingToolInvocationStateKey = pendingToolInvocationStateKey,
-                                    pendingToolInvocations = pendingToolInvocations,
-                                    activeTurnStartedAtMillis = activeTurnStartedAtMillis,
-                                    agentModeSelected = agentModeSelected,
-                                    agentModeDisplayState = agentModeDisplayState,
-                                    chromeSelected = chromeSelected,
-                                    chromeDisplayState = chromeDisplayState,
-                                    onAttachAgentModePreviewSurface = onAttachAgentModePreviewSurface,
-                                    onDetachAgentModePreviewSurface = onDetachAgentModePreviewSurface,
-                                )
-                                when (indicator) {
-                                    PendingGenerationIndicator.Thinking -> {
-                                        ConversationThinkingIndicator()
-                                    }
+                        item(key = "aether-extension-chat-list-start") {
+                            AetherExtensionSlot(AetherExtensionSlotChatListStart)
+                        }
+                        items(conversationItems, key = { it.key }) { item ->
+                            when (item) {
+                                is ConversationListItem.Message -> {
+                                    val message = item.message
+                                    ConversationMessageBubble(
+                                        message = message,
+                                        actionsEnabled = !isSending,
+                                        workspaceDirectory = workspaceDirectory,
+                                        allowRootImageRead = allowRootImageRead,
+                                        onOpenAttachment = { previewAttachment = it },
+                                        onOpenLink = onOpenLink,
+                                        onEdit = { onEditMessage(message.id) },
+                                        onDelete = { onDeleteMessage(message.id) },
+                                        onCopy = { onCopyMessage(message) },
+                                        onRedo = { onRedoAgentMessage(message.id) },
+                                        onRetry = { onRetryUserMessage(message.id) },
+                                        onSwitchBranch = { delta -> onSwitchUserMessageBranch(message.id, delta) },
+                                        sessionTotalTokens = sessionTotalTokens,
+                                    )
+                                }
 
-                                    PendingGenerationIndicator.Status -> {
-                                        ReconnectingStatusCard(
-                                            text = pendingStatusText,
-                                            detail = pendingStatusDetail,
-                                            isRunning = true,
-                                            modifier = Modifier.padding(top = 6.dp),
-                                        )
-                                    }
+                                is ConversationListItem.AssistantGroup -> {
+                                    val lastMessage = item.messages.last()
+                                    ConversationAssistantGroupBubble(
+                                        rawMessages = item.messages,
+                                        actionsEnabled = !isSending,
+                                        workspaceDirectory = workspaceDirectory,
+                                        allowRootImageRead = allowRootImageRead,
+                                        onOpenAttachment = { previewAttachment = it },
+                                        onOpenLink = onOpenLink,
+                                        onCopy = {
+                                            onCopyMessage(
+                                                lastMessage.copy(
+                                                    text = item.messages.joinToString("\n\n") { message -> message.text }
+                                                        .trim(),
+                                                )
+                                            )
+                                        },
+                                        onRedo = { onRedoAgentMessage(lastMessage.id) },
+                                        onDelete = { onDeleteMessage(lastMessage.id) },
+                                        sessionTotalTokens = sessionTotalTokens,
+                                    )
+                                }
 
-                                    PendingGenerationIndicator.None -> Unit
+                                is ConversationListItem.CompactStatus -> {
+                                    CompactStatusDivider(text = item.message.text.ifBlank { stringResource(R.string.chat_context_compacted) })
                                 }
                             }
                         }
+                        if (isCompacting) {
+                            item(key = "compact-running-status") {
+                                CompactStatusDivider(
+                                    text = stringResource(R.string.chat_compacting_context),
+                                    isRunning = true,
+                                )
+                            }
+                        }
+                        if (
+                            shouldRenderPendingGenerationBlock(
+                                isSending = isSending,
+                                pendingResponseBlocks = pendingResponseBlocks,
+                                pendingToolInvocations = pendingToolInvocations,
+                                pendingStatusText = pendingStatusText,
+                                lastVisibleAgentText = lastVisibleAgentText,
+                            )
+                        ) {
+                            item(key = "pending-generation-block") {
+                                val indicator = pendingGenerationIndicator(
+                                    isSending = isSending,
+                                    pendingAssistantText = pendingAssistantText,
+                                    pendingStatusText = pendingStatusText,
+                                    hasVisiblePendingWork = pendingResponseBlocks.hasVisiblePendingWork() ||
+                                        pendingToolInvocations.isNotEmpty(),
+                                    lastVisibleMessageAuthor = lastVisibleMessageAuthor,
+                                    hasVisiblePendingReasoning = pendingResponseBlocks.any {
+                                        it is AssistantResponseBlock.Reasoning &&
+                                            hasVisibleReasoningStatus(it.trace)
+                                    },
+                                )
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .onSizeChanged { pendingGenerationHeightPx = it.height }
+                                        .animateContentSize(),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    PendingAssistantTimeline(
+                                        blocks = pendingResponseBlocks,
+                                        workspaceDirectory = workspaceDirectory,
+                                        allowRootImageRead = allowRootImageRead,
+                                        onOpenLink = onOpenLink,
+                                        pendingToolInvocationStateKey = pendingToolInvocationStateKey,
+                                        pendingToolInvocations = pendingToolInvocations,
+                                        activeTurnStartedAtMillis = activeTurnStartedAtMillis,
+                                        agentModeSelected = agentModeSelected,
+                                        agentModeDisplayState = agentModeDisplayState,
+                                        chromeSelected = chromeSelected,
+                                        chromeDisplayState = chromeDisplayState,
+                                        onAttachAgentModePreviewSurface = onAttachAgentModePreviewSurface,
+                                        onDetachAgentModePreviewSurface = onDetachAgentModePreviewSurface,
+                                    )
+                                    when (indicator) {
+                                        PendingGenerationIndicator.Thinking -> {
+                                            ConversationThinkingIndicator()
+                                        }
+
+                                        PendingGenerationIndicator.Status -> {
+                                            ReconnectingStatusCard(
+                                                text = pendingStatusText,
+                                                detail = pendingStatusDetail,
+                                                isRunning = true,
+                                                modifier = Modifier.padding(top = 6.dp),
+                                            )
+                                        }
+
+                                        PendingGenerationIndicator.None -> Unit
+                                    }
+                                }
+                            }
+                        }
+                        items(pendingInputs, key = { it.id }) { pendingInput ->
+                            PendingSessionInputBubble(pendingInput = pendingInput)
+                        }
+                        item(key = "aether-extension-chat-list-end") {
+                            AetherExtensionSlot(AetherExtensionSlotChatListEnd)
+                        }
+                        item(key = "conversation-bottom-anchor") {
+                            Spacer(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                            )
+                        }
                     }
-                    items(pendingInputs, key = { it.id }) { pendingInput ->
-                        PendingSessionInputBubble(pendingInput = pendingInput)
                     }
-                    item(key = "aether-extension-chat-list-end") {
-                        AetherExtensionSlot(AetherExtensionSlotChatListEnd)
-                    }
-                    item(key = "conversation-bottom-anchor") {
-                        Spacer(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(1.dp)
-                        )
-                    }
-                }
                 }
             }
 
@@ -889,7 +891,7 @@ private fun ConversationTopOverlay(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(topOverlayBodyGradient())
+                .then(if (LocalAetherMiuixEnabled.current) Modifier else Modifier.background(topOverlayBodyGradient()))
                 .onSizeChanged { onBodyHeightChanged(it.height) },
         ) {
             Column {
@@ -912,12 +914,14 @@ private fun ConversationTopOverlay(
                 )
             }
         }
-        Spacer(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(ConversationTopFadeHeight)
-                .background(topOverlayTailGradient())
-        )
+        if (!LocalAetherMiuixEnabled.current) {
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(ConversationTopFadeHeight)
+                    .background(topOverlayTailGradient())
+            )
+        }
     }
 }
 
@@ -939,7 +943,7 @@ private fun ConversationTopBar(
     AetherConversationTopBarFrame(
         modifier = modifier
             .fillMaxWidth()
-            .statusBarsPadding(),
+            .then(if (LocalAetherMiuixEnabled.current) Modifier else Modifier.statusBarsPadding()),
         menuDescription = stringResource(R.string.common_menu),
         newChatDescription = stringResource(R.string.common_new_chat),
         onMenu = onMenu,
@@ -1015,17 +1019,18 @@ private fun ConversationModelSelector(
                     anchorHeightPx = bounds.height.toInt()
                 },
         ) {
-            Box(
-                modifier = Modifier.matchParentSize()
-                    .offset(y = 4.dp)
-                    .blur(14.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(ChatGptControlShadow),
-            )
+            if (!LocalAetherMiuixEnabled.current) {
+                Box(
+                    modifier = Modifier.matchParentSize()
+                        .offset(y = 4.dp)
+                        .blur(14.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(ChatGptControlShadow),
+                )
+            }
             Row(
                 modifier = Modifier.height(38.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(AetherSurface.copy(alpha = 0.96f))
+                    .aetherMiuixSurface(AetherSurface.copy(alpha = 0.96f), 999.dp)
                     .clickable(enabled = options.isNotEmpty()) {
                         onOpened()
                         menuSelectedModelKey = selectedModelKey
@@ -2668,17 +2673,19 @@ private fun ConversationComposerBar(
                     .fillMaxWidth()
                     .padding(start = fieldStartPadding)
             ) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .offset(y = 8.dp)
-                        .blur(
-                            radius = 22.dp,
-                            edgeTreatment = BlurredEdgeTreatment.Unbounded,
-                        )
-                        .clip(fieldShape)
-                        .background(ChatGptComposerShadow),
-                )
+                if (!LocalAetherMiuixEnabled.current) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .offset(y = 8.dp)
+                            .blur(
+                                radius = 22.dp,
+                                edgeTreatment = BlurredEdgeTreatment.Unbounded,
+                            )
+                            .clip(fieldShape)
+                            .background(ChatGptComposerShadow),
+                    )
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2686,8 +2693,10 @@ private fun ConversationComposerBar(
                         .animateContentSize(
                             animationSpec = tween(durationMillis = 320, easing = ChatGptMotionEasing),
                         )
-                        .clip(fieldShape)
-                        .background(AetherSurface)
+                        .then(
+                            if (LocalAetherMiuixEnabled.current) Modifier.aetherMiuixSurface(AetherSurface, 28.dp)
+                            else Modifier.clip(fieldShape).background(AetherSurface)
+                        )
                         .padding(
                             start = fieldContentStartPadding,
                             end = 8.dp,
@@ -3055,7 +3064,7 @@ private fun ComposerPauseButton(
         modifier = Modifier
             .size(38.dp)
             .clip(CircleShape)
-            .background(ChatGptPurple)
+            .background(if (LocalAetherMiuixEnabled.current) AetherPrimary else ChatGptPurple)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -3092,7 +3101,7 @@ private fun ComposerSubmitButton(
 ) {
     val enabled = hasDraft && canSendDraft
     val buttonColor = if (enabled) {
-        ChatGptPurple
+        if (LocalAetherMiuixEnabled.current) AetherPrimary else ChatGptPurple
     } else {
         AetherSurfaceHigher
     }

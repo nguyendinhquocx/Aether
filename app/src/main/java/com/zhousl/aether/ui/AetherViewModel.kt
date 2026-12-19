@@ -30,6 +30,7 @@ import com.zhousl.aether.data.AppLanguage
 import com.zhousl.aether.data.AppSettings
 import com.zhousl.aether.data.normalizeReasoningEffort
 import com.zhousl.aether.data.AppThemeMode
+import com.zhousl.aether.data.AppThemeStyle
 import com.zhousl.aether.data.CurrentOnboardingVersion
 import com.zhousl.aether.data.DiagnosticRedactor
 import com.zhousl.aether.data.InstalledSkill
@@ -2544,6 +2545,15 @@ class AetherViewModel(
         }
         viewModelScope.launch {
             settingsRepository.updateThemeMode(themeMode)
+        }
+    }
+
+    fun updateAppThemeStyle(themeStyle: AppThemeStyle) {
+        _uiState.update { current ->
+            current.copy(settings = current.settings.copy(themeStyle = themeStyle))
+        }
+        viewModelScope.launch {
+            settingsRepository.updateThemeStyle(themeStyle)
         }
     }
 
@@ -6284,6 +6294,7 @@ class AetherViewModel(
         put("agentModeAuthorizationMethod", agentModeAuthorizationMethod.storageValue)
         put("language", language.storageValue)
         put("themeMode", themeMode.storageValue)
+        put("themeStyle", themeStyle.storageValue)
         put("defaultChatModelKey", defaultChatModelKey)
         put("defaultTitleModelKey", defaultTitleModelKey)
         put("defaultSummarizingModelKey", defaultSummarizingModelKey)
@@ -6398,6 +6409,7 @@ class AetherViewModel(
                 defaults.language,
             ),
             themeMode = AppThemeMode.fromStorage(json.optString("themeMode")),
+            themeStyle = AppThemeStyle.fromStorage(json.optString("themeStyle")),
             defaultChatModelKey = json.optString("defaultChatModelKey", defaults.defaultChatModelKey),
             defaultTitleModelKey = json.optString("defaultTitleModelKey", defaults.defaultTitleModelKey),
             defaultSummarizingModelKey = json.optString("defaultSummarizingModelKey", defaults.defaultSummarizingModelKey),
