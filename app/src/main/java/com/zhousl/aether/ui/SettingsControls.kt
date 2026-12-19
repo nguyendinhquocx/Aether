@@ -139,7 +139,6 @@ import com.zhousl.aether.ui.theme.AetherSettingsBackground
 import com.zhousl.aether.ui.theme.AetherSettingsIcon
 import com.zhousl.aether.ui.theme.AetherSurface
 import com.zhousl.aether.ui.theme.AetherSurfaceHigh
-import com.zhousl.aether.ui.theme.aetherMiuixSurface
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -148,7 +147,8 @@ fun SettingsCardGroup(content: @Composable () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .aetherMiuixSurface(AetherSurface, 16.dp),
+            .clip(RoundedCornerShape(16.dp))
+            .background(AetherSurface),
     ) {
         content()
     }

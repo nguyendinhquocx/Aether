@@ -35,7 +35,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -108,7 +107,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -141,17 +139,11 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -181,7 +173,6 @@ import com.zhousl.aether.data.DisabledAuxiliaryModelKey
 import com.zhousl.aether.data.ChatUsageStatisticsSnapshot
 import com.zhousl.aether.data.AppLanguage
 import com.zhousl.aether.data.AppThemeMode
-import com.zhousl.aether.data.AppThemeStyle
 import com.zhousl.aether.data.LlmProviderConfig
 import com.zhousl.aether.data.PiProviderCatalog
 import com.zhousl.aether.data.LocalRuntimeId
@@ -231,14 +222,6 @@ import com.zhousl.aether.ui.theme.AetherScrim
 import com.zhousl.aether.ui.theme.AetherSettingsBackground
 import com.zhousl.aether.ui.theme.AetherSurface
 import com.zhousl.aether.ui.theme.AetherSurfaceHigh
-import com.zhousl.aether.ui.theme.LocalAetherBackdrop
-import com.zhousl.aether.ui.theme.LocalAetherContentScrolled
-import com.zhousl.aether.ui.theme.LocalAetherMiuixEnabled
-import com.zhousl.aether.ui.theme.rememberAetherBackdrop
-import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -460,7 +443,6 @@ fun SettingsScreen(
     onCancelVirtualDisplayAuthorization: () -> Unit,
     language: AppLanguage,
     themeMode: AppThemeMode,
-    themeStyle: AppThemeStyle,
     defaultChatModelKey: String,
     defaultTitleModelKey: String,
     defaultSummarizingModelKey: String,
@@ -510,7 +492,6 @@ fun SettingsScreen(
     onSaveAgentModeAuthorization: (Boolean, AgentModeAuthorizationMethod) -> Unit,
     onUpdateLanguage: (AppLanguage) -> Unit,
     onUpdateThemeMode: (AppThemeMode) -> Unit,
-    onUpdateThemeStyle: (AppThemeStyle) -> Unit,
     onUpsertProviderConfig: (LlmProviderConfig) -> Unit,
     onRemoveProviderConfig: (String) -> Unit,
     onSetProviderEnabled: (String, Boolean) -> Unit,
@@ -605,9 +586,6 @@ fun SettingsScreen(
     var themeModeValue by rememberSaveable {
         mutableStateOf(themeMode)
     }
-    var themeStyleValue by rememberSaveable {
-        mutableStateOf(themeStyle)
-    }
     LaunchedEffect(
         autoCleanOldCommandHistory,
         oldCommandHistoryRetentionHours,
@@ -620,9 +598,6 @@ fun SettingsScreen(
     }
     LaunchedEffect(themeMode) {
         themeModeValue = themeMode
-    }
-    LaunchedEffect(themeStyle) {
-        themeStyleValue = themeStyle
     }
     var defaultChatModelKeyValue by rememberSaveable { mutableStateOf(defaultChatModelKey) }
     var defaultTitleModelKeyValue by rememberSaveable { mutableStateOf(defaultTitleModelKey) }
@@ -810,12 +785,6 @@ fun SettingsScreen(
                 onThemeModeSelected = {
                     themeModeValue = it
                     onUpdateThemeMode(it)
-                    persistSettings()
-                },
-                selectedThemeStyle = themeStyleValue,
-                onThemeStyleSelected = {
-                    themeStyleValue = it
-                    onUpdateThemeStyle(it)
                     persistSettings()
                 },
                 onBack = { currentPage = SettingsPage.Hub.name },
@@ -1399,8 +1368,6 @@ private fun SettingsHub(
     onNavigate: (SettingsPage) -> Unit,
     onBack: () -> Unit,
 ) {
-    val scrollState = rememberScrollState()
-    val backdrop = rememberAetherBackdrop(AetherSettingsBackground)
     var topBarBodyHeightPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
     val fallbackTopBarBodyHeight = with(density) {
@@ -1419,10 +1386,14 @@ private fun SettingsHub(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            SettingsScrollBody(
-                scrollState = scrollState,
-                topPadding = topBarBodyHeight,
-                backdrop = backdrop,
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = topBarBodyHeight)
+                    .padding(horizontal = 20.dp)
+                    .imePadding()
+                    .navigationBarsPadding(),
             ) {
                 Spacer(Modifier.height(6.dp))
                 AetherExtensionSlot(AetherExtensionSlotSettingsHub)
@@ -1597,17 +1568,12 @@ private fun SettingsHub(
             Spacer(Modifier.height(32.dp))
             }
 
-            CompositionLocalProvider(
-                LocalAetherBackdrop provides backdrop,
-                LocalAetherContentScrolled provides scrollState.canScrollBackward,
-            ) {
-                SettingsTopBarOverlay(
-                    modifier = Modifier.align(Alignment.TopCenter),
-                    title = stringResource(R.string.settings_title),
-                    onBack = onBack,
-                    onBodyHeightChanged = { topBarBodyHeightPx = it },
-                )
-            }
+            SettingsTopBarOverlay(
+                modifier = Modifier.align(Alignment.TopCenter),
+                title = stringResource(R.string.settings_title),
+                onBack = onBack,
+                onBodyHeightChanged = { topBarBodyHeightPx = it },
+            )
         }
     }
 }
@@ -2340,8 +2306,6 @@ private fun GeneralSettingsPageV2(
     onLanguageSelected: (AppLanguage) -> Unit,
     selectedThemeMode: AppThemeMode,
     onThemeModeSelected: (AppThemeMode) -> Unit,
-    selectedThemeStyle: AppThemeStyle,
-    onThemeStyleSelected: (AppThemeStyle) -> Unit,
     onBack: () -> Unit,
 ) {
     SubPageScaffold(title = stringResource(R.string.settings_general), onBack = onBack) {
@@ -2357,31 +2321,6 @@ private fun GeneralSettingsPageV2(
                         subtitle = settingsLanguageSubtitle(option),
                         selected = option == selectedLanguage,
                         onClick = { onLanguageSelected(option) },
-                    )
-                },
-            )
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        SettingsCardGroup {
-            SelectionDropdownField(
-                label = stringResource(R.string.settings_theme_style),
-                supportingText = "",
-                selectedLabel = stringResource(
-                    if (selectedThemeStyle == AppThemeStyle.Miuix) R.string.theme_style_miuix
-                    else R.string.theme_style_classic,
-                ),
-                options = AppThemeStyle.entries.map { option ->
-                    SelectionOption(
-                        key = option.storageValue,
-                        title = stringResource(
-                            if (option == AppThemeStyle.Miuix) R.string.theme_style_miuix
-                            else R.string.theme_style_classic,
-                        ),
-                        subtitle = "",
-                        selected = option == selectedThemeStyle,
-                        onClick = { onThemeStyleSelected(option) },
                     )
                 },
             )
@@ -7131,35 +7070,6 @@ private fun AboutInfoRow(
 }
 
 @Composable
-private fun SettingsScrollBody(
-    scrollState: ScrollState,
-    topPadding: Dp,
-    backdrop: LayerBackdrop?,
-    content: @Composable () -> Unit,
-) {
-    CompositionLocalProvider(LocalAetherBackdrop provides null) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
-                .background(AetherSettingsBackground),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState)
-                    .padding(top = topPadding)
-                    .padding(horizontal = 20.dp)
-                    .imePadding()
-                    .navigationBarsPadding(),
-            ) {
-                content()
-            }
-        }
-    }
-}
-
-@Composable
 private fun SubPageScaffold(
     title: String,
     onBack: () -> Unit,
@@ -7178,8 +7088,6 @@ private fun SubPageScaffold(
     onTertiaryTrailingAction: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val scrollState = rememberScrollState()
-    val backdrop = rememberAetherBackdrop(AetherSettingsBackground)
     var topBarBodyHeightPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
     val fallbackTopBarBodyHeight = with(density) {
@@ -7198,40 +7106,39 @@ private fun SubPageScaffold(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            SettingsScrollBody(
-                scrollState = scrollState,
-                topPadding = topBarBodyHeight,
-                backdrop = backdrop,
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = topBarBodyHeight)
+                    .padding(horizontal = 20.dp)
+                    .imePadding()
+                    .navigationBarsPadding(),
             ) {
                 Spacer(Modifier.height(6.dp))
                 content()
                 Spacer(Modifier.height(32.dp))
             }
 
-            CompositionLocalProvider(
-                LocalAetherBackdrop provides backdrop,
-                LocalAetherContentScrolled provides scrollState.canScrollBackward,
-            ) {
-                SettingsTopBarOverlay(
-                    modifier = Modifier.align(Alignment.TopCenter),
-                    title = title,
-                    onBack = onBack,
-                    trailingIcon = trailingIcon,
-                    trailingEnabled = trailingEnabled,
-                    trailingLoading = trailingLoading,
-                    trailingContentDescription = trailingContentDescription,
-                    onTrailingAction = onTrailingAction,
-                    secondaryTrailingIcon = secondaryTrailingIcon,
-                    secondaryTrailingEnabled = secondaryTrailingEnabled,
-                    secondaryTrailingContentDescription = secondaryTrailingContentDescription,
-                    onSecondaryTrailingAction = onSecondaryTrailingAction,
-                    tertiaryTrailingIcon = tertiaryTrailingIcon,
-                    tertiaryTrailingEnabled = tertiaryTrailingEnabled,
-                    tertiaryTrailingContentDescription = tertiaryTrailingContentDescription,
-                    onTertiaryTrailingAction = onTertiaryTrailingAction,
-                    onBodyHeightChanged = { topBarBodyHeightPx = it },
-                )
-            }
+            SettingsTopBarOverlay(
+                modifier = Modifier.align(Alignment.TopCenter),
+                title = title,
+                onBack = onBack,
+                trailingIcon = trailingIcon,
+                trailingEnabled = trailingEnabled,
+                trailingLoading = trailingLoading,
+                trailingContentDescription = trailingContentDescription,
+                onTrailingAction = onTrailingAction,
+                secondaryTrailingIcon = secondaryTrailingIcon,
+                secondaryTrailingEnabled = secondaryTrailingEnabled,
+                secondaryTrailingContentDescription = secondaryTrailingContentDescription,
+                onSecondaryTrailingAction = onSecondaryTrailingAction,
+                tertiaryTrailingIcon = tertiaryTrailingIcon,
+                tertiaryTrailingEnabled = tertiaryTrailingEnabled,
+                tertiaryTrailingContentDescription = tertiaryTrailingContentDescription,
+                onTertiaryTrailingAction = onTertiaryTrailingAction,
+                onBodyHeightChanged = { topBarBodyHeightPx = it },
+            )
         }
     }
 }
@@ -7264,13 +7171,7 @@ private fun SettingsTopBarOverlay(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(
-                    if (LocalAetherMiuixEnabled.current) {
-                        Modifier
-                    } else {
-                        Modifier.background(settingsTopOverlayBodyGradient())
-                    },
-                )
+                .background(settingsTopOverlayBodyGradient())
                 .onSizeChanged { onBodyHeightChanged(it.height) },
         ) {
             SettingsTopBar(
@@ -7291,14 +7192,12 @@ private fun SettingsTopBarOverlay(
                 onTertiaryTrailingAction = onTertiaryTrailingAction,
             )
         }
-        if (!LocalAetherMiuixEnabled.current) {
-            Spacer(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(SettingsTopFadeHeight)
-                    .background(settingsTopOverlayTailGradient())
-            )
-        }
+        Spacer(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(SettingsTopFadeHeight)
+                .background(settingsTopOverlayTailGradient())
+        )
     }
 }
 
@@ -7320,64 +7219,6 @@ private fun SettingsTopBar(
     tertiaryTrailingContentDescription: String = title,
     onTertiaryTrailingAction: (() -> Unit)? = null,
 ) {
-    val trailingActions: @Composable () -> Unit = {
-        if (tertiaryTrailingIcon != null && onTertiaryTrailingAction != null) {
-            SettingsCircleButton(
-                icon = tertiaryTrailingIcon,
-                contentDescription = tertiaryTrailingContentDescription,
-                enabled = tertiaryTrailingEnabled,
-                onClick = onTertiaryTrailingAction,
-            )
-        }
-        if (secondaryTrailingIcon != null && onSecondaryTrailingAction != null) {
-            SettingsCircleButton(
-                icon = secondaryTrailingIcon,
-                contentDescription = secondaryTrailingContentDescription,
-                enabled = secondaryTrailingEnabled,
-                onClick = onSecondaryTrailingAction,
-            )
-        }
-        if (trailingLoading) {
-            Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp,
-                    color = AetherPrimary,
-                )
-            }
-        } else if (trailingIcon != null && onTrailingAction != null) {
-            SettingsCircleButton(
-                icon = trailingIcon,
-                contentDescription = trailingContentDescription,
-                enabled = trailingEnabled,
-                onClick = onTrailingAction,
-            )
-        } else if (secondaryTrailingIcon == null) {
-            Spacer(Modifier.size(44.dp))
-        }
-    }
-    if (LocalAetherMiuixEnabled.current) {
-        GlassTopAppBar(
-            title = title,
-            isContentScrolled = LocalAetherContentScrolled.current,
-            expandable = false,
-            progressiveBlur = LocalAetherBackdrop.current != null,
-            backdrop = LocalAetherBackdrop.current,
-            navigationIcon = {
-                SettingsCircleButton(
-                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = stringResource(R.string.common_back),
-                    onClick = onBack,
-                )
-            },
-            actions = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    trailingActions()
-                }
-            },
-        )
-        return
-    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -7403,7 +7244,40 @@ private fun SettingsTopBar(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            trailingActions()
+            if (tertiaryTrailingIcon != null && onTertiaryTrailingAction != null) {
+                SettingsCircleButton(
+                    icon = tertiaryTrailingIcon,
+                    contentDescription = tertiaryTrailingContentDescription,
+                    enabled = tertiaryTrailingEnabled,
+                    onClick = onTertiaryTrailingAction,
+                )
+            }
+            if (secondaryTrailingIcon != null && onSecondaryTrailingAction != null) {
+                SettingsCircleButton(
+                    icon = secondaryTrailingIcon,
+                    contentDescription = secondaryTrailingContentDescription,
+                    enabled = secondaryTrailingEnabled,
+                    onClick = onSecondaryTrailingAction,
+                )
+            }
+            if (trailingLoading) {
+                Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                        color = AetherPrimary,
+                    )
+                }
+            } else if (trailingIcon != null && onTrailingAction != null) {
+                SettingsCircleButton(
+                    icon = trailingIcon,
+                    contentDescription = trailingContentDescription,
+                    enabled = trailingEnabled,
+                    onClick = onTrailingAction,
+                )
+            } else if (secondaryTrailingIcon == null) {
+                Spacer(Modifier.size(44.dp))
+            }
         }
     }
 }
@@ -7449,31 +7323,6 @@ private fun SettingsCircleButton(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    if (LocalAetherMiuixEnabled.current) {
-        GlassIconButton(
-            onClick = { if (enabled) onClick() },
-            modifier = modifier.then(
-                if (enabled) {
-                    Modifier
-                } else {
-                    Modifier.clearAndSetSemantics {
-                        this.contentDescription = contentDescription
-                        role = Role.Button
-                        disabled()
-                    }
-                },
-            ),
-            surfaceAlpha = if (enabled) 1f else 0.55f,
-        ) {
-            Icon(
-                icon,
-                contentDescription = contentDescription,
-                modifier = Modifier.size(28.dp),
-                tint = if (enabled) AetherOnSurface else AetherOnSurface.copy(alpha = 0.45f),
-            )
-        }
-        return
-    }
     Box(
         modifier = modifier
             .size(44.dp)

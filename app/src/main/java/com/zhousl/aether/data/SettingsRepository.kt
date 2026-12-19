@@ -196,7 +196,6 @@ class SettingsRepository(
             ),
             language = AppLanguage.fromStorage(preferences[LANGUAGE]),
             themeMode = AppThemeMode.fromStorage(preferences[THEME_MODE]),
-            themeStyle = AppThemeStyle.fromStorage(preferences[THEME_STYLE]),
             defaultChatModelKey = preferences[DEFAULT_CHAT_MODEL_KEY].orEmpty(),
             defaultTitleModelKey = preferences[DEFAULT_TITLE_MODEL_KEY].orEmpty(),
             defaultSummarizingModelKey = preferences[DEFAULT_SUMMARIZING_MODEL_KEY].orEmpty(),
@@ -505,7 +504,6 @@ class SettingsRepository(
             it[AGENT_MODE_AUTHORIZATION_METHOD] = settings.agentModeAuthorizationMethod.storageValue
             it[LANGUAGE] = settings.language.storageValue
             it[THEME_MODE] = settings.themeMode.storageValue
-            it[THEME_STYLE] = settings.themeStyle.storageValue
             it[DEFAULT_CHAT_MODEL_KEY] = settings.defaultChatModelKey
             it[DEFAULT_TITLE_MODEL_KEY] = settings.defaultTitleModelKey
             it[DEFAULT_SUMMARIZING_MODEL_KEY] = settings.defaultSummarizingModelKey
@@ -549,10 +547,6 @@ class SettingsRepository(
         context.dataStore.edit { it[THEME_MODE] = themeMode.storageValue }
     }
 
-    suspend fun updateThemeStyle(themeStyle: AppThemeStyle) {
-        context.dataStore.edit { it[THEME_STYLE] = themeStyle.storageValue }
-    }
-
     suspend fun updateUserSettings(settings: AppSettings) {
         context.dataStore.edit {
             it[SYSTEM_PROMPT] = settings.systemPrompt
@@ -571,7 +565,6 @@ class SettingsRepository(
                 serializeTermuxEnvironmentVariables(settings.termuxEnvironmentVariables)
             it[LANGUAGE] = settings.language.storageValue
             it[THEME_MODE] = settings.themeMode.storageValue
-            it[THEME_STYLE] = settings.themeStyle.storageValue
         }
     }
 
@@ -733,7 +726,6 @@ class SettingsRepository(
             stringPreferencesKey("agent_mode_authorization_method")
         val LANGUAGE = stringPreferencesKey("language")
         val THEME_MODE = stringPreferencesKey("theme_mode")
-        val THEME_STYLE = stringPreferencesKey("theme_style")
         val DEFAULT_CHAT_MODEL_KEY = stringPreferencesKey("default_chat_model_key")
         val DEFAULT_TITLE_MODEL_KEY = stringPreferencesKey("default_title_model_key")
         val DEFAULT_SUMMARIZING_MODEL_KEY = stringPreferencesKey("default_summarizing_model_key")

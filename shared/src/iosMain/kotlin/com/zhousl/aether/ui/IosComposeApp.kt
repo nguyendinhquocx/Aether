@@ -109,6 +109,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -293,8 +294,6 @@ import com.zhousl.aether.runtime.SharedPiBridgeClient
 import com.zhousl.aether.shared.resources.Res
 import com.zhousl.aether.shared.resources.*
 import com.zhousl.aether.ui.theme.AetherBackground
-import com.zhousl.aether.ui.theme.LocalAetherMiuixEnabled
-import com.zhousl.aether.ui.theme.aetherMiuixSurface
 import com.zhousl.aether.ui.theme.AetherBackgroundGradientTop
 import com.zhousl.aether.ui.theme.AetherOnSurface
 import com.zhousl.aether.ui.theme.AetherOnSurfaceVariant
@@ -899,7 +898,6 @@ fun IosComposeApp(
     applyPlatformAppLanguage(sharedAppSettings.language)
     SharedAetherTheme(
         themeMode = sharedAppSettings.themeMode,
-        themeStyle = sharedAppSettings.themeStyle,
         language = sharedAppSettings.language,
     ) {
         val reduceMotion = LocalReduceMotion.current
@@ -6264,220 +6262,218 @@ private fun SharedChatScreen(
             )
         },
     ) {
-        AetherConversationScaffold(
-            contentScrolled = listState.canScrollBackward,
+        Scaffold(
             // Resize only the conversation pane, using the platform's IME animation.
             modifier = Modifier.fillMaxSize().imePadding(),
+            containerColor = AetherBackground,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
         ) { innerPadding ->
             Box(
                 modifier = Modifier.fillMaxSize().background(
                     Brush.verticalGradient(listOf(AetherBackgroundGradientTop, AetherBackground, AetherSurface))
                 ).padding(innerPadding).dismissKeyboardOnBackgroundTap(dismissKeyboard),
             ) {
-                AetherConversationBackdrop {
-                    if (visibleMessages.isEmpty()) {
-                        SharedAetherExtensionSlot(
-                            SharedExtensionSlotChatEmpty,
-                            Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(
-                                start = 20.dp,
-                                end = 20.dp,
-                                top = topBarBodyHeight + 12.dp,
-                            ),
-                        )
-                    } else {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.fillMaxSize()
-                                .nestedScroll(conversationScrollConnection)
-                                .graphicsLayer { translationY = edgeBounce.value }
-                                .blur(branchBlur.value.dp),
-                            contentPadding = PaddingValues(
-                                start = 20.dp,
-                                end = 20.dp,
-                                top = topBarBodyHeight + 10.dp,
-                                bottom = composerBodyHeight + 28.dp,
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(22.dp),
-                        ) {
-                            item {
-                                SharedAetherExtensionSlot(SharedExtensionSlotChatListStart)
+                if (visibleMessages.isEmpty()) {
+                    SharedAetherExtensionSlot(
+                        SharedExtensionSlotChatEmpty,
+                        Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(
+                            start = 20.dp,
+                            end = 20.dp,
+                            top = topBarBodyHeight + 12.dp,
+                        ),
+                    )
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize()
+                            .nestedScroll(conversationScrollConnection)
+                            .graphicsLayer { translationY = edgeBounce.value }
+                            .blur(branchBlur.value.dp),
+                        contentPadding = PaddingValues(
+                            start = 20.dp,
+                            end = 20.dp,
+                            top = topBarBodyHeight + 10.dp,
+                            bottom = composerBodyHeight + 28.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(22.dp),
+                    ) {
+                        item {
+                            SharedAetherExtensionSlot(SharedExtensionSlotChatListStart)
+                        }
+                        itemsIndexed(visibleMessages, key = { _, message -> message.id }) { index, rawMessage ->
+                            if (rawMessage.displayKind == SharedMessageDisplayKind.CompactStatus) {
+                                SharedCompactStatusDivider(rawMessage.text)
+                                return@itemsIndexed
                             }
-                            itemsIndexed(visibleMessages, key = { _, message -> message.id }) { index, rawMessage ->
-                                if (rawMessage.displayKind == SharedMessageDisplayKind.CompactStatus) {
-                                    SharedCompactStatusDivider(rawMessage.text)
-                                    return@itemsIndexed
-                                }
-                                // Only copy when the branch fields actually change:
-                                // SharedChatMessage is unstable, so Compose skips the
-                                // item only when it gets the same instance, and an
-                                // unconditional copy() recomposed every visible
-                                // message (Markdown included) on each state tick.
-                                val wantsBranches = rawMessage.fromUser && rawMessage.userBranches.isNotEmpty()
-                                val desiredBranchIndex = if (wantsBranches) rawMessage.selectedUserBranchIndex else 0
-                                val desiredBranchCount = if (wantsBranches) rawMessage.userBranches.size else 1
-                                val message = if (rawMessage.branchIndex == desiredBranchIndex &&
-                                    rawMessage.branchCount == desiredBranchCount
-                                ) {
-                                    rawMessage
-                                } else {
-                                    rawMessage.copy(
-                                        branchIndex = desiredBranchIndex,
-                                        branchCount = desiredBranchCount,
-                                    )
-                                }
-                                val browserTools = message.sharedBrowserTools()
-                                // Parsed once per message instance: each call walks the
-                                // tool list in reverse and JSON-parses full outputs
-                                // (screenshot base64 payloads can be megabytes).
-                                val storedBrowserState = remember(message) {
-                                    browserTools.asReversed()
-                                        .asSequence()
-                                        .map(SharedChatToolInvocation::sharedStoredBrowserDisplayState)
-                                        .firstOrNull { state ->
-                                            state.previewPath.isNotBlank() || state.screenshotBase64.isNotBlank()
-                                        }
-                                }
-                                val browserState = if (message.isStreaming) {
-                                    browserDisplayState
-                                } else {
-                                    storedBrowserState
-                                        ?: SharedBrowserDisplayState()
-                                }
-                                val showBrowserCard = browserTools.isNotEmpty() && (
-                                    message.isStreaming ||
-                                        browserState.previewPath.isNotBlank() ||
-                                        browserState.screenshotBase64.isNotBlank()
-                                    )
-                                // Only parse screenshot JSON when the card will actually
-                                // render; otherwise every browser-tool message pays for
-                                // full outputJson parsing on each recomposition.
-                                val browserReplayFrames = if (showBrowserCard) {
-                                    message.sharedBrowserReplayFrames()
-                                } else {
-                                    emptyList()
-                                }
-                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    if (showBrowserCard) {
-                                        SharedBrowserPreviewCard(
-                                            displayState = browserState,
-                                            tool = browserTools.last(),
-                                            runtime = runtime,
-                                            manager = chromeManager,
-                                            isLive = message.isStreaming && browserDisplayState.isActive,
-                                            replayFrames = browserReplayFrames,
-                                            overlayText = message.sharedBrowserOverlayText(),
-                                        )
+                            // Only copy when the branch fields actually change:
+                            // SharedChatMessage is unstable, so Compose skips the
+                            // item only when it gets the same instance, and an
+                            // unconditional copy() recomposed every visible
+                            // message (Markdown included) on each state tick.
+                            val wantsBranches = rawMessage.fromUser && rawMessage.userBranches.isNotEmpty()
+                            val desiredBranchIndex = if (wantsBranches) rawMessage.selectedUserBranchIndex else 0
+                            val desiredBranchCount = if (wantsBranches) rawMessage.userBranches.size else 1
+                            val message = if (rawMessage.branchIndex == desiredBranchIndex &&
+                                rawMessage.branchCount == desiredBranchCount
+                            ) {
+                                rawMessage
+                            } else {
+                                rawMessage.copy(
+                                    branchIndex = desiredBranchIndex,
+                                    branchCount = desiredBranchCount,
+                                )
+                            }
+                            val browserTools = message.sharedBrowserTools()
+                            // Parsed once per message instance: each call walks the
+                            // tool list in reverse and JSON-parses full outputs
+                            // (screenshot base64 payloads can be megabytes).
+                            val storedBrowserState = remember(message) {
+                                browserTools.asReversed()
+                                    .asSequence()
+                                    .map(SharedChatToolInvocation::sharedStoredBrowserDisplayState)
+                                    .firstOrNull { state ->
+                                        state.previewPath.isNotBlank() || state.screenshotBase64.isNotBlank()
                                     }
-                                    SharedConversationMessage(
-                                        message = if (showBrowserCard) message.withoutSharedBrowserTools() else message,
-                                        canRetry = !message.fromUser && !isSending,
-                                        onRetry = { onRetry(message.id) },
-                                        onCopy = { text ->
-                                            platformServices.copyText(text).also { copied ->
-                                                if (copied) onTransientMessage(replyCopiedMessage)
-                                            }
-                                        },
-                                        onEdit = { onEditUserMessage(message.id) },
-                                        onPreviousBranch = {
-                                            if (message.fromUser) {
-                                                switchUserBranch(message.id, message.branchIndex - 1)
-                                            }
-                                        },
-                                        onNextBranch = {
-                                            if (message.fromUser) {
-                                                switchUserBranch(message.id, message.branchIndex + 1)
-                                            }
-                                        },
-                                        onDelete = if (message.fromUser) null else {
-                                            { onDeleteMessage(message.id) }
-                                        },
-                                        onRetryUserMessage = if (message.fromUser) {
-                                            { onRetryUserMessage(message.id) }
-                                        } else null,
-                                        onOpenAttachment = { attachment -> previewAttachment = attachment },
+                            }
+                            val browserState = if (message.isStreaming) {
+                                browserDisplayState
+                            } else {
+                                storedBrowserState
+                                    ?: SharedBrowserDisplayState()
+                            }
+                            val showBrowserCard = browserTools.isNotEmpty() && (
+                                message.isStreaming ||
+                                    browserState.previewPath.isNotBlank() ||
+                                    browserState.screenshotBase64.isNotBlank()
+                                )
+                            // Only parse screenshot JSON when the card will actually
+                            // render; otherwise every browser-tool message pays for
+                            // full outputJson parsing on each recomposition.
+                            val browserReplayFrames = if (showBrowserCard) {
+                                message.sharedBrowserReplayFrames()
+                            } else {
+                                emptyList()
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                if (showBrowserCard) {
+                                    SharedBrowserPreviewCard(
+                                        displayState = browserState,
+                                        tool = browserTools.last(),
                                         runtime = runtime,
-                                        onOpenLink = { rawLink ->
-                                        val target = normalizeSharedMarkdownTarget(rawLink)
-                                        if (target.startsWith("data:", ignoreCase = true)) {
-                                            scope.launch {
-                                                val binary = decodeSharedMarkdownDataUrl(target)
-                                                if (binary == null) {
-                                                    onTransientMessage(attachmentPreviewFailedMessage)
-                                                    return@launch
-                                                }
-                                                val mimeType = binary.mimeType ?: "application/octet-stream"
-                                                val name = sharedImagePreviewName(binary.mimeType)
-                                                val previewed = platformServices.previewFile(name, mimeType, binary.bytes)
-                                                if (!previewed && !platformServices.shareFile(name, mimeType, binary.bytes)) {
-                                                    onTransientMessage(attachmentPreviewFailedMessage)
-                                                }
+                                        manager = chromeManager,
+                                        isLive = message.isStreaming && browserDisplayState.isActive,
+                                        replayFrames = browserReplayFrames,
+                                        overlayText = message.sharedBrowserOverlayText(),
+                                    )
+                                }
+                                SharedConversationMessage(
+                                    message = if (showBrowserCard) message.withoutSharedBrowserTools() else message,
+                                    canRetry = !message.fromUser && !isSending,
+                                    onRetry = { onRetry(message.id) },
+                                    onCopy = { text ->
+                                        platformServices.copyText(text).also { copied ->
+                                            if (copied) onTransientMessage(replyCopiedMessage)
+                                        }
+                                    },
+                                    onEdit = { onEditUserMessage(message.id) },
+                                    onPreviousBranch = {
+                                        if (message.fromUser) {
+                                            switchUserBranch(message.id, message.branchIndex - 1)
+                                        }
+                                    },
+                                    onNextBranch = {
+                                        if (message.fromUser) {
+                                            switchUserBranch(message.id, message.branchIndex + 1)
+                                        }
+                                    },
+                                    onDelete = if (message.fromUser) null else {
+                                        { onDeleteMessage(message.id) }
+                                    },
+                                    onRetryUserMessage = if (message.fromUser) {
+                                        { onRetryUserMessage(message.id) }
+                                    } else null,
+                                    onOpenAttachment = { attachment -> previewAttachment = attachment },
+                                    runtime = runtime,
+                                    onOpenLink = { rawLink ->
+                                    val target = normalizeSharedMarkdownTarget(rawLink)
+                                    if (target.startsWith("data:", ignoreCase = true)) {
+                                        scope.launch {
+                                            val binary = decodeSharedMarkdownDataUrl(target)
+                                            if (binary == null) {
+                                                onTransientMessage(attachmentPreviewFailedMessage)
+                                                return@launch
                                             }
-                                        } else if (!isSharedWorkspaceFileLink(target)) {
-                                            val externalTarget = normalizeSharedAssistantLinkTarget(target)
-                                            if (!platformServices.openUrl(externalTarget)) {
-                                                onTransientMessage(unableToOpenLinkMessage)
-                                            }
-                                        } else {
-                                            scope.launch {
-                                                val path = resolveSharedWorkspacePath(target, runtime.workspaceRoot)
-                                                if (path == null) {
-                                                    onTransientMessage(attachmentPreviewFailedMessage)
-                                                    return@launch
-                                                }
-                                                runSharedAppCatching {
-                                                    val bytes = runtime.fileSystem.read(path)
-                                                    val name = path.substringAfterLast('/').ifBlank { aetherFileName }
-                                                    val mimeType = sharedMimeTypeForPath(path)
-                                                    platformServices.exportFile(name, mimeType, bytes)
-                                                }.onSuccess { exported ->
-                                                    when (exported) {
-                                                        true -> onTransientMessage(fileSavedMessage)
-                                                        false -> onTransientMessage(fileCouldNotSaveMessage)
-                                                        null -> Unit
-                                                    }
-                                                }.onFailure {
-                                                    onTransientMessage(fileCouldNotSaveMessage)
-                                                }
+                                            val mimeType = binary.mimeType ?: "application/octet-stream"
+                                            val name = sharedImagePreviewName(binary.mimeType)
+                                            val previewed = platformServices.previewFile(name, mimeType, binary.bytes)
+                                            if (!previewed && !platformServices.shareFile(name, mimeType, binary.bytes)) {
+                                                onTransientMessage(attachmentPreviewFailedMessage)
                                             }
                                         }
-                                        },
-                                        sessionTotalTokens = sessionTotalTokens,
-                                        metrics = SharedMessageMetrics(
-                                            thoughtDurationMillis = message.thoughtDurationMillis.takeIf { it > 0 },
-                                            outputTokensPerSecond = message.usage
-                                                ?.takeIf { usage ->
-                                                    usage.outputTokensAvailable && usage.outputTokens > 0
+                                    } else if (!isSharedWorkspaceFileLink(target)) {
+                                        val externalTarget = normalizeSharedAssistantLinkTarget(target)
+                                        if (!platformServices.openUrl(externalTarget)) {
+                                            onTransientMessage(unableToOpenLinkMessage)
+                                        }
+                                    } else {
+                                        scope.launch {
+                                            val path = resolveSharedWorkspacePath(target, runtime.workspaceRoot)
+                                            if (path == null) {
+                                                onTransientMessage(attachmentPreviewFailedMessage)
+                                                return@launch
+                                            }
+                                            runSharedAppCatching {
+                                                val bytes = runtime.fileSystem.read(path)
+                                                val name = path.substringAfterLast('/').ifBlank { aetherFileName }
+                                                val mimeType = sharedMimeTypeForPath(path)
+                                                platformServices.exportFile(name, mimeType, bytes)
+                                            }.onSuccess { exported ->
+                                                when (exported) {
+                                                    true -> onTransientMessage(fileSavedMessage)
+                                                    false -> onTransientMessage(fileCouldNotSaveMessage)
+                                                    null -> Unit
                                                 }
-                                                ?.let { usage ->
-                                                    val duration = usage.outputDurationMillis
-                                                        .takeIf { usage.outputDurationMillisAvailable && it > 0L }
-                                                        ?: message.responseDurationMillis.takeIf { it > 0L }
-                                                    duration?.let { usage.outputTokens * 1_000.0 / it }
-                                                },
-                                            firstTokenLatencyMillis = message.firstTokenLatencyMillis,
-                                            tokenUsageSource = message.tokenUsageSource,
-                                        ),
-                                    )
-                                }
+                                            }.onFailure {
+                                                onTransientMessage(fileCouldNotSaveMessage)
+                                            }
+                                        }
+                                    }
+                                    },
+                                    sessionTotalTokens = sessionTotalTokens,
+                                    metrics = SharedMessageMetrics(
+                                        thoughtDurationMillis = message.thoughtDurationMillis.takeIf { it > 0 },
+                                        outputTokensPerSecond = message.usage
+                                            ?.takeIf { usage ->
+                                                usage.outputTokensAvailable && usage.outputTokens > 0
+                                            }
+                                            ?.let { usage ->
+                                                val duration = usage.outputDurationMillis
+                                                    .takeIf { usage.outputDurationMillisAvailable && it > 0L }
+                                                    ?: message.responseDurationMillis.takeIf { it > 0L }
+                                                duration?.let { usage.outputTokens * 1_000.0 / it }
+                                            },
+                                        firstTokenLatencyMillis = message.firstTokenLatencyMillis,
+                                        tokenUsageSource = message.tokenUsageSource,
+                                    ),
+                                )
                             }
-                            if (streamingStatus == SharedCompactingStatus) {
-                                item(key = "shared-compact-running") {
-                                    SharedCompactStatusDivider(
-                                        text = stringResource(Res.string.chat_compacting_context),
-                                        isRunning = true,
-                                    )
-                                }
+                        }
+                        if (streamingStatus == SharedCompactingStatus) {
+                            item(key = "shared-compact-running") {
+                                SharedCompactStatusDivider(
+                                    text = stringResource(Res.string.chat_compacting_context),
+                                    isRunning = true,
+                                )
                             }
-                            items(pendingTurns, key = SharedPendingTurn::id) { pending ->
-                                SharedPendingInputBubble(pending)
-                            }
-                            item {
-                                SharedAetherExtensionSlot(SharedExtensionSlotChatListEnd)
-                            }
+                        }
+                        items(pendingTurns, key = SharedPendingTurn::id) { pending ->
+                            SharedPendingInputBubble(pending)
+                        }
+                        item {
+                            SharedAetherExtensionSlot(SharedExtensionSlotChatListEnd)
                         }
                     }
                 }
-
                 ConversationTopBar(
                     modifier = Modifier.align(Alignment.TopCenter),
                     onHeightChanged = { topBarBodyHeightPx = it },
@@ -6688,22 +6684,20 @@ private fun ConversationTopBar(
     val newChatDescription = stringResource(Res.string.common_new_chat)
     Column(modifier = modifier.fillMaxWidth()) {
         Box(
-            modifier = Modifier.fillMaxWidth().then(
-                if (LocalAetherMiuixEnabled.current) Modifier else Modifier.background(
-                    Brush.verticalGradient(
-                        colorStops = arrayOf(
-                            0.0f to AetherBackground.copy(alpha = 0.98f),
-                            0.28f to AetherBackground.copy(alpha = 0.92f),
-                            0.58f to AetherBackground.copy(alpha = 0.52f),
-                            0.82f to AetherBackground.copy(alpha = 0.18f),
-                            1.0f to Color.Transparent,
-                        ),
+            modifier = Modifier.fillMaxWidth().background(
+                Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0.0f to AetherBackground.copy(alpha = 0.98f),
+                        0.28f to AetherBackground.copy(alpha = 0.92f),
+                        0.58f to AetherBackground.copy(alpha = 0.52f),
+                        0.82f to AetherBackground.copy(alpha = 0.18f),
+                        1.0f to Color.Transparent,
                     ),
-                ),
+                )
             ).onSizeChanged { onHeightChanged(it.height) },
         ) {
             Column {
-                if (nativeSidebarToggle && !LocalAetherMiuixEnabled.current) {
+                if (nativeSidebarToggle) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -6756,9 +6750,7 @@ private fun ConversationTopBar(
                     }
                 } else {
                     AetherConversationTopBarFrame(
-                        modifier = Modifier.fillMaxWidth().then(
-                            if (LocalAetherMiuixEnabled.current) Modifier else Modifier.statusBarsPadding(),
-                        ),
+                        modifier = Modifier.fillMaxWidth().statusBarsPadding(),
                         menuDescription = menuDescription,
                         newChatDescription = newChatDescription,
                         onMenu = onMenu,
@@ -6787,19 +6779,17 @@ private fun ConversationTopBar(
                 )
             }
         }
-        if (!LocalAetherMiuixEnabled.current) {
-            Spacer(
-                modifier = Modifier.fillMaxWidth().height(TopFadeHeight).background(
-                    Brush.verticalGradient(
-                        colorStops = arrayOf(
-                            0.0f to AetherBackground.copy(alpha = 0.10f),
-                            0.42f to AetherBackground.copy(alpha = 0.04f),
-                            1.0f to Color.Transparent,
-                        ),
-                    )
+        Spacer(
+            modifier = Modifier.fillMaxWidth().height(TopFadeHeight).background(
+                Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0.0f to AetherBackground.copy(alpha = 0.10f),
+                        0.42f to AetherBackground.copy(alpha = 0.04f),
+                        1.0f to Color.Transparent,
+                    ),
                 )
             )
-        }
+        )
     }
 }
 
@@ -6826,20 +6816,19 @@ private fun SharedConversationModelSelector(
             modifier = Modifier
                 .height(38.dp),
         ) {
-            if (!LocalAetherMiuixEnabled.current) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .offset(y = 4.dp)
-                        .blur(14.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(ControlShadow),
-                )
-            }
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .offset(y = 4.dp)
+                    .blur(14.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(ControlShadow),
+            )
             Row(
                 modifier = Modifier
                     .height(38.dp)
-                    .aetherMiuixSurface(AetherSurface.copy(alpha = 0.96f), 999.dp),
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(AetherSurface.copy(alpha = 0.96f)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (selectedDisplay != null) {
@@ -7356,20 +7345,15 @@ private fun SharedComposer(
                     Box(modifier = Modifier.fillMaxWidth().padding(start = fieldStartPadding)) {
                         Column(
                             modifier = Modifier.fillMaxWidth()
-                                .then(
-                                    if (LocalAetherMiuixEnabled.current) Modifier else Modifier.shadow(
-                                        elevation = 10.dp,
-                                        shape = fieldShape,
-                                        ambientColor = AetherScrim,
-                                        spotColor = AetherScrim,
-                                    ),
+                                .shadow(
+                                    elevation = 10.dp,
+                                    shape = fieldShape,
+                                    ambientColor = AetherScrim,
+                                    spotColor = AetherScrim,
                                 )
                                 .heightIn(min = fieldMinHeight)
                                 .animateContentSize(tween(320, easing = SharedConversationMotionEasing))
-                                .then(
-                                    if (LocalAetherMiuixEnabled.current) Modifier.aetherMiuixSurface(AetherSurface, 28.dp)
-                                    else Modifier.clip(fieldShape).background(AetherSurface)
-                                )
+                                .clip(fieldShape).background(AetherSurface)
                                 .padding(
                                     start = fieldContentStartPadding,
                                     end = 8.dp,
@@ -7586,7 +7570,7 @@ private fun SharedSurfaceNotice(
 @Composable
 private fun SharedComposerPauseButton(onClick: () -> Unit) {
     Box(
-        modifier = Modifier.size(38.dp).clip(CircleShape).background(if (LocalAetherMiuixEnabled.current) AetherPrimary else ComposerPurple).clickable(onClick = onClick),
+        modifier = Modifier.size(38.dp).clip(CircleShape).background(ComposerPurple).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -7606,9 +7590,7 @@ private fun SharedComposerSubmitButton(
     val enabled = hasDraft && canSendDraft
     Box(
         modifier = Modifier.size(38.dp).clip(CircleShape)
-            .background(if (enabled) {
-                if (LocalAetherMiuixEnabled.current) AetherPrimary else ComposerPurple
-            } else AetherSurfaceHigher)
+            .background(if (enabled) ComposerPurple else AetherSurfaceHigher)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -8994,7 +8976,6 @@ internal fun buildNativeSettingsSnapshot(
     put("settings", JsonObject(serializedSettings + mapOf(
         "language" to JsonPrimitive(settings.language.storageValue),
         "themeMode" to JsonPrimitive(settings.themeMode.storageValue),
-        "themeStyle" to JsonPrimitive(settings.themeStyle.storageValue),
     )))
     put("providers", Json.parseToJsonElement(serializeProviderConfigs(providerConfigs)))
     put("providerCatalog", buildJsonArray {
@@ -9291,8 +9272,6 @@ internal fun AppSettings.withNativeSettingsPatch(patch: JsonObject): AppSettings
         ?.let(com.zhousl.aether.data.AppLanguage::fromStorage) ?: language,
     themeMode = patch.nativeStringOrNull("themeMode")
         ?.let(com.zhousl.aether.data.AppThemeMode::fromStorage) ?: themeMode,
-    themeStyle = patch.nativeStringOrNull("themeStyle")
-        ?.let(com.zhousl.aether.data.AppThemeStyle::fromStorage) ?: themeStyle,
     systemPrompt = patch.nativeStringOrNull("systemPrompt") ?: systemPrompt,
     llmInactivityReconnectTimeoutSeconds = patch.nativeInt("llmInactivityReconnectTimeoutSeconds")
         ?.let(::normalizeLlmInactivityReconnectTimeoutSeconds)

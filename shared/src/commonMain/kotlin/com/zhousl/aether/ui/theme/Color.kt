@@ -4,7 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import com.zhousl.aether.data.AppThemeStyle
 
 data class AetherPalette(
     val background: Color,
@@ -117,13 +116,8 @@ val DarkHighContrastAetherPalette = DarkAetherPalette.copy(
 
 private var currentPalette by mutableStateOf(LightAetherPalette)
 
-fun updateAetherPalette(
-    darkTheme: Boolean,
-    increasedContrast: Boolean = false,
-    themeStyle: AppThemeStyle = AppThemeStyle.Classic,
-) {
+fun updateAetherPalette(darkTheme: Boolean, increasedContrast: Boolean = false) {
     val palette = when {
-        themeStyle == AppThemeStyle.Miuix -> miuixAetherPalette(darkTheme, increasedContrast)
         darkTheme && increasedContrast -> DarkHighContrastAetherPalette
         darkTheme -> DarkAetherPalette
         increasedContrast -> LightHighContrastAetherPalette

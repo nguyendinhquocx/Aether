@@ -1,6 +1,6 @@
 [versions]
 agp = "8.13.2"
-kotlin = "2.5.0"
+kotlin = "2.4.0"
 coreKtx = "1.13.1"
 lifecycleRuntimeKtx = "2.8.6"
 activityCompose = "1.9.2"
@@ -21,8 +21,7 @@ shizuku = "13.1.5"
 posthogAndroid = "3.43.1"
 posthogAndroidGradlePlugin = "1.1.0"
 soraEditor = "0.24.6"
-composeMultiplatform = "1.13.0"
-miuix = "0.9.5-rc06"
+composeMultiplatform = "1.11.1"
 coroutines = "1.10.2"
 serialization = "1.9.0"
 androidxTestCore = "1.6.1"
@@ -33,10 +32,6 @@ ktor = "3.1.3"
 coil = "3.5.0"
 
 [libraries]
-miuix-ui = { group = "top.yukonga.miuix.kmp", name = "miuix-ui", version.ref = "miuix" }
-miuix-glass = { group = "top.yukonga.miuix.kmp", name = "miuix-glass", version.ref = "miuix" }
-miuix-blur = { group = "top.yukonga.miuix.kmp", name = "miuix-blur", version.ref = "miuix" }
-miuix-material = { group = "top.yukonga.miuix.kmp", name = "miuix-material", version.ref = "miuix" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }
 androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycleCompose" }
