@@ -129,6 +129,21 @@ class BridgeClient {
     this.child.stdin.end();
     if (!this.child.killed) this.child.kill();
   }
+
+  async closeInputAndWait(timeoutMs = 3_000) {
+    activeClients.delete(this);
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        this.child.kill();
+        reject(new Error(`Bridge did not exit after stdin EOF: ${this.stderr}`));
+      }, timeoutMs);
+      this.child.once("exit", (code, signal) => {
+        clearTimeout(timeout);
+        resolve({ code, signal });
+      });
+      this.child.stdin.end();
+    });
+  }
 }
 
 afterEach(async () => {
@@ -972,6 +987,63 @@ export default defineAetherExtension((aether) => {
   }
 });
 
+test("exits promptly on stdin EOF while an Aether host call is pending", async () => {
+  for (const bridgePath of ["dist/bridge.mjs", "dist/extension-bridge.mjs"]) {
+    const home = await mkdtemp(join(tmpdir(), "aether-host-eof-"));
+    const extensionDirectory = join(home, ".aether", "extensions", "pending-host");
+    await mkdir(extensionDirectory, { recursive: true });
+    await writeFile(
+      join(extensionDirectory, "package.json"),
+      JSON.stringify({
+        name: "aether-pending-host",
+        version: "1.0.0",
+        aether: { extensions: ["./index.ts"] },
+      }),
+      "utf8",
+    );
+    await writeFile(
+      join(extensionDirectory, "index.ts"),
+      `
+import { defineAetherExtension } from "@aether/extension-api";
+export default defineAetherExtension((aether) => {
+  aether.registerAction("notify", () => aether.host.invoke("app.notify", { message: "pending" }));
+});
+`,
+      "utf8",
+    );
+
+    const client = new BridgeClient({ HOME: home, USERPROFILE: home }, bridgePath);
+    try {
+      const waitForEvent = async (stage, predicate) => {
+        try {
+          return await client.waitForEvent(predicate);
+        } catch (error) {
+          const events = client.events.map((frame) => `${frame.id}:${frame.event}`).join(", ");
+          throw new Error(`${bridgePath}: ${stage}; events=${events}`, { cause: error });
+        }
+      };
+      const loaded = await client.request("eof-load", "reload_aether_extensions");
+      client.send("eof-subscriber", "subscribe_aether_extensions");
+      await waitForEvent("subscription",
+        (frame) => frame.id === "eof-subscriber" && frame.event === "aether_invalidated" && frame.payload.subscribed,
+      );
+      client.send("eof-action", "invoke_aether_extension_action", {
+        extension_id: loaded.snapshot.extensions[0].id,
+        action: "notify",
+        args: {},
+      });
+      await waitForEvent("host call",
+        (frame) => frame.event === "aether_host_call",
+      );
+
+      await client.closeInputAndWait();
+    } finally {
+      await client.close();
+      await rm(home, { recursive: true, force: true });
+    }
+  }
+});
+
 function fauxConfig(overrides = {}) {
   return {
     provider_type: "faux",
@@ -1191,9 +1263,9 @@ test("reports pinned bridge and Pi versions", async () => {
     const ping = await client.request("ping-1", "ping");
 
     assert.equal(ping.bridge_version, "2.0.0-alpha.0");
-    assert.equal(ping.pi_ai_version, "1.3.0");
-    assert.equal(ping.pi_agent_core_version, "1.3.0");
-    assert.equal(ping.pi_coding_agent_version, "1.3.0");
+    assert.equal(ping.pi_ai_version, "1.8.0");
+    assert.equal(ping.pi_agent_core_version, "1.8.0");
+    assert.equal(ping.pi_coding_agent_version, "1.8.0");
     assert.match(ping.node_version, /^v\d+\./);
   }
 });
@@ -2862,9 +2934,9 @@ test("lists every built-in Pi provider and its model catalog", async () => {
   const catalog = await client.request("providers", "list_providers");
   const providers = catalog.providers;
 
-  // 42 bundled Pi providers minus the classifier-only typesafe provider.
-  assert.equal(providers.length, 41);
-  assert.equal(new Set(providers.map((provider) => provider.id)).size, 41);
+  // 43 bundled Pi providers minus the classifier-only typesafe provider.
+  assert.equal(providers.length, 42);
+  assert.equal(new Set(providers.map((provider) => provider.id)).size, providers.length);
   assert.ok(providers.every((provider) => provider.models.length > 0));
   assert.ok(providers.every((provider) => provider.models.every((model) => model.id)));
 
