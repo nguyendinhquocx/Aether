@@ -171,6 +171,7 @@ import com.zhousl.aether.data.AgentWorkspaceMode
 import com.zhousl.aether.data.AutomaticModelPurpose
 import com.zhousl.aether.data.DisabledAuxiliaryModelKey
 import com.zhousl.aether.data.ChatUsageStatisticsSnapshot
+import com.zhousl.aether.data.PromptCacheTotals
 import com.zhousl.aether.data.AppLanguage
 import com.zhousl.aether.data.AppThemeMode
 import com.zhousl.aether.data.LlmProviderConfig
@@ -780,6 +781,8 @@ internal fun buildUsageStatisticsReport(
     usageStatisticsSnapshots: List<ChatUsageStatisticsSnapshot>,
 ): UsageStatisticsReport {
     val stats = usageStatisticsSnapshots.map { it.statistics }
+    val cache = PromptCacheTotals()
+    stats.forEach { cache.add(it.inputTokens, it.cachedInputTokens, it.cacheWriteTokens) }
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
     val daily = (13 downTo 0).map { daysAgo ->
@@ -818,6 +821,7 @@ internal fun buildUsageStatisticsReport(
         reasoningTokens = stats.sumOf { it.reasoningTokens ?: 0L },
         cachedInputTokens = stats.sumOf { it.cachedInputTokens ?: 0L },
         cacheWriteTokens = stats.sumOf { it.cacheWriteTokens ?: 0L },
+        cacheHitRate = cache.hitRate,
         sessionCount = usageStatisticsSnapshots.map { it.sessionId }.distinct().size,
         turnCount = stats.size,
         dailyTokenUsage = daily,
